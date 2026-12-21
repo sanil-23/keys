@@ -1,0 +1,56 @@
+name: "Bug Report / 缺陷反馈 / バグ報告 / 버그 제보"
+description: "Report a bug in English, 中文, 日本語, 한국어, Español, हिन्दी, Português, Deutsch, or Français"
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can write this issue in **any language** (English, 中文, 日本語, 한국어, Español, हिन्दी, Português, Deutsch, Français).
+        **Never paste real API keys, tokens, or secrets!** / **切勿粘贴真实 API 密钥！**
+
+  - type: dropdown
+    id: language
+    attributes:
+      label: "Preferred Language / 首选语言 / 言語 / 언어"
+      options:
+        - English
+        - 简体中文 (Chinese)
+        - 日本語 (Japanese)
+        - 한국어 (Korean)
+        - Español (Spanish)
+        - हिन्दी (Hindi)
+        - Português (Portuguese)
+        - Deutsch (German)
+        - Français (French)
+        - Other
+    validations:
+      required: false
+
+  - type: textarea
+    id: description
+    attributes:
+      label: "What happened? / 问题描述 / 発生した問題 / 문제 설명"
+      description: "Describe the bug clearly in your preferred language. / 请用您熟悉的语言描述问题。"
+      placeholder: "Example: Clicking Register MCP for Codex fails with..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Steps to reproduce / 复现步骤 / 再現手順 / 재현 방법"
+      placeholder: |
+        1. Open Keys.app or run `keys ...`
+        2. Click / run ...
+        3. See error ...
+    validations:
+      required: false
+
+  - type: input
+    id: environment
+    attributes:
+      label: "macOS & Agent / 系统版本与使用的工具 (Claude Code, Codex, Antigravity, CLI)"
+      placeholder: "e.g. macOS 15.x, Apple Silicon, Claude Code / Antigravity"
+    validations:
+      required: false

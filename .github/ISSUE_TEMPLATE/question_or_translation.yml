@@ -1,0 +1,17 @@
+name: "Question or Translation / 提问或翻译贡献 / 質問・翻訳 / 질문 및 번역"
+description: "Ask a question or help translate Keys into your language"
+title: "[Community]: "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ask a question, share how you use Keys with your favorite AI coding tool, or offer a UI/doc translation in **English, 中文, 日本語, 한국어, Español, हिन्दी, Português, Deutsch, Français**, or any other language!
+
+  - type: textarea
+    id: details
+    attributes:
+      label: "Message / 内容"
+      description: "Write in any language you prefer. / 请随意使用您的母语描述。"
+    validations:
+      required: true

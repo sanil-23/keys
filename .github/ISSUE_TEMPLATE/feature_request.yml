@@ -1,0 +1,42 @@
+name: "Feature Request / 功能建议 / 機能要望 / 기능 제안"
+description: "Suggest an idea or improvement in English, 中文, 日本語, 한국어, Español, हिन्दी, Português, Deutsch, or Français"
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Feel free to write in **any language** (English, 中文, 日本語, 한국어, Español, हिन्दी, Português, Deutsch, Français).
+        欢迎用中文或其他任何语言提出新功能建议！
+
+  - type: dropdown
+    id: language
+    attributes:
+      label: "Preferred Language / 首选语言 / 言語 / 언어"
+      options:
+        - English
+        - 简体中文 (Chinese)
+        - 日本語 (Japanese)
+        - 한국어 (Korean)
+        - Español (Spanish)
+        - हिन्दी (Hindi)
+        - Português (Portuguese)
+        - Deutsch (German)
+        - Français (French)
+        - Other
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: "Problem or Workflow / 想解决的问题或场景"
+      description: "What vibe-coding or agent workflow could Keys make better?"
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "Proposed Solution / 期望的实现方式"
+      description: "How should it work in Keys.app, CLI, or MCP?"
+    validations:
+      required: false
