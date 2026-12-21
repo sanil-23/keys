@@ -13,7 +13,7 @@ Stop scattering `.env` files across repositories or leaking keys globally in `~/
 
 ## Download and demo
 
-Watch the [Keys explainer video](https://github.com/sanil-23/keys/releases/download/v1.0.1/keys-explainer.mp4) and download the latest macOS build from the [Keys v1.0.1 release](https://github.com/sanil-23/keys/releases/tag/v1.0.1), or download the [Apple Silicon ZIP directly](https://github.com/sanil-23/keys/releases/download/v1.0.1/Keys-v1.0.1-macOS-arm64.zip).
+Watch the [Keys explainer video](https://github.com/sanil-23/keys/releases/download/v1.0.1/keys-explainer-zoom-fast.mp4) and download the latest macOS build from the [Keys v1.0.1 release](https://github.com/sanil-23/keys/releases/tag/v1.0.1), or download the [Apple Silicon ZIP directly](https://github.com/sanil-23/keys/releases/download/v1.0.1/Keys-v1.0.1-macOS-arm64.zip).
 
 ---
 
