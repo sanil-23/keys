@@ -11,6 +11,10 @@
 
 Stop scattering `.env` files across repositories or leaking keys globally in `~/.zshrc`. **Keys** stores secrets in your macOS login Keychain, scopes each key to specific projects (shared across Git worktrees), lets AI agents run commands via **MCP** or CLI without ever reading raw values, and cleans up stray copies from disk.
 
+## Download and demo
+
+Watch the [Keys explainer video](https://github.com/sanil-23/keys/releases/download/v1.0.1/keys-explainer.mp4) and download the latest macOS build from the [Keys v1.0.1 release](https://github.com/sanil-23/keys/releases/tag/v1.0.1), or download the [Apple Silicon ZIP directly](https://github.com/sanil-23/keys/releases/download/v1.0.1/Keys-v1.0.1-macOS-arm64.zip).
+
 ---
 
 ## Why Keys?
