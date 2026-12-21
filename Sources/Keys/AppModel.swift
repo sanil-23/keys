@@ -79,6 +79,7 @@ final class AppModel {
     var mcpURL: String?
     var mcpError: String?
     private var mcpServer: MCPHTTPServer?
+    private var isRefreshingVault = false
 
     /// Shared sheet state, used from both Keys and Requests tabs.
     var removalTarget: RemovalRequest?
@@ -117,11 +118,25 @@ final class AppModel {
 
     func short(_ path: String) -> String { places.short(path) }
 
-    func refresh() async {
+    func refresh(includeVault: Bool = true) async {
         let svc = service
         let immediateCfg = Config.read(svc.places)
         config = immediateCfg
         syncMCPServerWithConfig()
+
+        let readVault: Bool
+        if includeVault {
+            if isRefreshingVault { return }
+            isRefreshingVault = true
+            readVault = true
+        } else {
+            readVault = false
+        }
+        defer {
+            if readVault { isRefreshingVault = false }
+        }
+
+        let currentVault = vaultData
         do {
             let snapshot = try await Task.detached(priority: .userInitiated) { () -> (VaultData, ScanState, [Event], [Request], Config, SetupStatus) in
                 let cfg = Config.read(svc.places)
@@ -141,23 +156,24 @@ final class AppModel {
                     },
                     scansHourly: setup.scansHourly
                 )
-                let data = try svc.vault.read()
+                let data = readVault ? try svc.vault.read() : currentVault
                 return (data, scan, events, reqs, cfg, status)
             }.value
 
-            vaultData = snapshot.0
-            keys = snapshot.0.keys.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            if readVault {
+                vaultData = snapshot.0
+                keys = snapshot.0.keys.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+                if let selectedKeyID, !keys.contains(where: { $0.id == selectedKeyID }) {
+                    self.selectedKeyID = keys.first?.id
+                } else if selectedKeyID == nil {
+                    self.selectedKeyID = keys.first?.id
+                }
+            }
             scanState = snapshot.1
             events = snapshot.2
             requests = snapshot.3
             config = snapshot.4
             setupStatus = snapshot.5
-
-            if let selectedKeyID, !keys.contains(where: { $0.id == selectedKeyID }) {
-                self.selectedKeyID = keys.first?.id
-            } else if selectedKeyID == nil {
-                self.selectedKeyID = keys.first?.id
-            }
             syncMCPServerWithConfig()
         } catch {
             errorMessage = error.localizedDescription
@@ -211,7 +227,7 @@ final class AppModel {
         let port = config.mcpPort
         let server = MCPHTTPServer(service: service, port: port) { [weak self] in
             Task { @MainActor [weak self] in
-                await self?.refresh()
+                await self?.refresh(includeVault: false)
             }
         }
         server.onStateChange = { [weak self, weak server] in
@@ -399,7 +415,7 @@ final class AppModel {
                     }
                 }
             }.value
-            await refresh()
+            await refresh(includeVault: false)
             statusMessage = "Looked at \(state.files) files. \(state.hits.count) hold a copy of a key."
         } catch {
             errorMessage = error.localizedDescription

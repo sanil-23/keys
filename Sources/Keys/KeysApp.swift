@@ -12,10 +12,10 @@ struct KeysApp: App {
                 .task {
                     NSApplication.shared.setActivationPolicy(.regular)
                     NSApplication.shared.activate(ignoringOtherApps: true)
-                    await model.refresh()
+                    await model.refresh(includeVault: true)
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-                    Task { await model.refresh() }
+                    Task { await model.refresh(includeVault: false) }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
                     model.stopMCPServer()
