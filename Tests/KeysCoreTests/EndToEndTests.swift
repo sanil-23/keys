@@ -107,10 +107,39 @@ final class EndToEndTests: TemporaryHome {
         XCTAssertTrue(runOK.stderr.contains("err:[hidden: MAIN_KEY]"), "unexpected stderr: \(runOK.stderr)")
         XCTAssertFalse(runOK.stderr.contains(one))
 
-        // 7. `keys run` refuses disallowed --only
+        // 7. `keys run` refuses disallowed --only and enforces RunPolicy options
         let runRefused = try runCLI(["run", "--only", "OTHER_KEY", "--", "/bin/echo", "hi"], in: home + "/Projects/app")
         XCTAssertNotEqual(runRefused.code, 0)
         XCTAssertTrue(runRefused.stderr.contains("not allowed"))
+
+        // Default RunPolicy blocks env / printenv and shell env dumpers
+        let blockedEnv = try runCLI(["run", "--", "/usr/bin/env"], in: home + "/Projects/app")
+        XCTAssertNotEqual(blockedEnv.code, 0)
+        XCTAssertTrue(blockedEnv.stderr.contains("blocked by Keys run policy"))
+
+        let blockedShellEnv = try runCLI(["run", "--", "/bin/sh", "-c", "printenv"], in: home + "/Projects/app")
+        XCTAssertNotEqual(blockedShellEnv.code, 0)
+        XCTAssertTrue(blockedShellEnv.stderr.contains("blocked by Keys run policy"))
+
+        // User can restrict a project to specific commands, disable shell wrappers, and clear restrictions
+        let setAllowCmds = try runCLI(["policy", "--shell", "off", "--allow-cmd", "/bin/echo", home + "/Projects/app"])
+        XCTAssertEqual(setAllowCmds.code, 0, setAllowCmds.stderr)
+        XCTAssertTrue(setAllowCmds.stdout.contains("Allow shell wrappers (sh -c, etc.): off"))
+
+        let blockedShell = try runCLI(["run", "--", "/bin/sh", "-c", "echo hi"], in: home + "/Projects/app")
+        XCTAssertNotEqual(blockedShell.code, 0)
+        XCTAssertTrue(blockedShell.stderr.contains("Shell wrappers"))
+
+        let blockedUnlisted = try runCLI(["run", "--", "/usr/bin/printf", "hi"], in: home + "/Projects/app")
+        XCTAssertNotEqual(blockedUnlisted.code, 0)
+        XCTAssertTrue(blockedUnlisted.stderr.contains("not in the allowed commands"))
+
+        let allowedEcho = try runCLI(["run", "--", "/bin/echo", "ok-from-allowlist"], in: home + "/Projects/app")
+        XCTAssertEqual(allowedEcho.code, 0, allowedEcho.stderr)
+        XCTAssertTrue(allowedEcho.stdout.contains("ok-from-allowlist"))
+
+        let resetPolicy = try runCLI(["policy", "--shell", "on", "--clear-cmds", home + "/Projects/app"])
+        XCTAssertEqual(resetPolicy.code, 0, resetPolicy.stderr)
 
         // 8. Scan, where, note, log
         let scan = try runCLI(["scan"])
@@ -120,7 +149,7 @@ final class EndToEndTests: TemporaryHome {
         let whereOut = try runCLI(["where", "MAIN_KEY"])
         XCTAssertEqual(whereOut.code, 0)
         XCTAssertTrue(whereOut.stdout.contains("Projects/app/.env"))
-        XCTAssertTrue(whereOut.stdout.contains("used 1×"))
+        XCTAssertTrue(whereOut.stdout.contains("used 2×"))
 
         let noteOut = try runCLI(["note", "MAIN_KEY", "Updated fake note"])
         XCTAssertEqual(noteOut.code, 0)

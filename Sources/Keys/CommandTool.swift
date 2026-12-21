@@ -32,6 +32,7 @@ struct CommandTool {
       keys allow NAME [FOLDER]         --exact: only this worktree or folder
       keys disallow NAME [FOLDER]
       keys note NAME TEXT
+      keys policy [--shell on|off] [--block-env on|off] [--allow-cmd CMD ...] [--clear-cmds] [FOLDER]
       keys clean NAME                  take it out of all files, keep it in the vault
       keys remove NAME                 take it out of all files and the vault
           --dry-run                    only show what would happen
@@ -132,6 +133,8 @@ struct CommandTool {
             let p = try parse(rest, words: 2...2, usage: "note NAME TEXT")
             try service.setNote(p.words[0], p.words[1], caller: caller)
             say("Done.")
+        case "policy":
+            try policy(rest, here: here)
         case "request", "request-removal":
             let removal = arguments[0] == "request-removal"
             let p = try parse(rest, values: ["--why"], words: 1...1, usage: "\(arguments[0]) NAME --why TEXT")
@@ -283,6 +286,57 @@ struct CommandTool {
         }
         withExtendedLifetime(signals) {
             dispatchMain()
+        }
+    }
+
+    private func policy(_ rest: [String], here: String) throws {
+        let p = try parse(
+            rest,
+            flags: ["--clear-cmds"],
+            values: ["--shell", "--block-env", "--allow-cmd"],
+            words: 0...1,
+            usage: "policy [--shell on|off] [--block-env on|off] [--allow-cmd CMD ...] [--clear-cmds] [FOLDER]"
+        )
+        let data = try service.vault.read()
+        var allowShell = data.runPolicy.allowShell
+        var blockEnv = data.runPolicy.blockEnvDumpers
+        var changedGlobal = false
+
+        func parseToggle(_ raw: String, flag: String) throws -> Bool {
+            switch raw.lowercased() {
+            case "on", "true", "yes", "1": return true
+            case "off", "false", "no", "0": return false
+            default: throw KeysError("\(flag) must be on or off.")
+            }
+        }
+        if let raw = p.values["--shell"]?.last {
+            allowShell = try parseToggle(raw, flag: "--shell")
+            changedGlobal = true
+        }
+        if let raw = p.values["--block-env"]?.last {
+            blockEnv = try parseToggle(raw, flag: "--block-env")
+            changedGlobal = true
+        }
+        if changedGlobal {
+            try service.setRunPolicy(allowShell: allowShell, blockEnvDumpers: blockEnv, caller: caller)
+        }
+        if p.flags.contains("--clear-cmds") {
+            let folder = p.words.first ?? here
+            try service.setAllowedCommands([], for: folder, caller: caller)
+        } else if let cmds = p.values["--allow-cmd"], !cmds.isEmpty {
+            let folder = p.words.first ?? here
+            try service.setAllowedCommands(cmds, for: folder, caller: caller)
+        }
+
+        let updated = try service.vault.read().runPolicy
+        say("Allow shell wrappers (sh -c, etc.): \(updated.allowShell ? "on" : "off")")
+        say("Block env dumpers (env, printenv): \(updated.blockEnvDumpers ? "on" : "off")")
+        if updated.allowedCommands.isEmpty {
+            say("Per-project command allowlists: none")
+        } else {
+            for (root, list) in updated.allowedCommands.sorted(by: { $0.key < $1.key }) {
+                say("  \(places.short(root)): \(list.joined(separator: ", "))")
+            }
         }
     }
 

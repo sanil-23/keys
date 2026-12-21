@@ -119,13 +119,15 @@ final class AppModel {
 
     func refresh() async {
         let svc = service
+        let immediateCfg = Config.read(svc.places)
+        config = immediateCfg
+        syncMCPServerWithConfig()
         do {
             let snapshot = try await Task.detached(priority: .userInitiated) { () -> (VaultData, ScanState, [Event], [Request], Config, SetupStatus) in
-                let data = try svc.vault.read()
+                let cfg = Config.read(svc.places)
                 let scan = svc.scanner.state()
                 let events = svc.log.read().reversed() as [Event]
                 let reqs = svc.requests.read().reversed() as [Request]
-                let cfg = Config.read(svc.places)
                 let setup = Setup(svc.places)
                 let pathParts = (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init)
                 let localBin = svc.places.home + "/.local/bin"
@@ -139,6 +141,7 @@ final class AppModel {
                     },
                     scansHourly: setup.scansHourly
                 )
+                let data = try svc.vault.read()
                 return (data, scan, events, reqs, cfg, status)
             }.value
 
@@ -163,6 +166,30 @@ final class AppModel {
 
     func fingerprint(for key: Key) -> String {
         vaultData.fingerprint(for: key)
+    }
+
+    var runPolicy: RunPolicy {
+        vaultData.runPolicy
+    }
+
+    func allowedCommands(for root: String) -> [String] {
+        vaultData.runPolicy.allowedCommands[root] ?? []
+    }
+
+    func setRunPolicy(allowShell: Bool, blockEnvDumpers: Bool) async {
+        await perform("Updating command policy…") { svc, who in
+            try svc.setRunPolicy(allowShell: allowShell, blockEnvDumpers: blockEnvDumpers, caller: who)
+            return "Updated command execution policy."
+        }
+    }
+
+    func setAllowedCommands(_ commands: [String], for folder: String) async {
+        await perform("Saving allowed commands…") { svc, who in
+            try svc.setAllowedCommands(commands, for: folder, caller: who)
+            return commands.isEmpty
+                ? "Removed command restriction for \(svc.places.short(folder))."
+                : "Updated allowed commands for \(svc.places.short(folder))."
+        }
     }
 
     func syncMCPServerWithConfig() {

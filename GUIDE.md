@@ -84,10 +84,11 @@ keys run --use LANGFUSE_SECRET_KEY@my-app -- ./run.sh
 ```
 
 What `keys run` does:
-1. Resolves allowed keys for the current folder.
-2. Strips **all other vault key values** from the child environment (even if exported by `~/.zshenv` or `~/.zshrc`).
-3. Logs the run (`used` or `refused`, with project and agent/session info) **before** starting the command.
-4. Masks any vault key values if they appear in stdout or stderr when output is piped (for example, when called by an agent).
+1. Checks the Touch ID–protected **Command Execution Policy** (blocks direct `env`/`printenv` dumpers by default, optional toggle to disable `sh -c` shell wrappers, and optional per-project command allowlists in **Projects** or via `keys policy`).
+2. Resolves allowed keys for the current folder.
+3. Strips **all other vault key values** from the child environment (even if exported by `~/.zshenv` or `~/.zshrc`).
+4. Logs the run (`used` or `refused`, with project and agent/session info) **before** starting the command.
+5. Masks any vault key values (raw, JSON-escaped, URL-encoded, Base64, or hex) if they appear in stdout or stderr when output is piped (for example, when called by an agent).
 
 ---
 

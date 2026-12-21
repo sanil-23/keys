@@ -25,14 +25,17 @@ public final class Matcher {
         self.shift = shift
     }
 
-    /// A value as it is, as it looks inside JSON, and as it looks inside a web address.
+    /// A value as it is, as JSON-escaped, as URL-encoded, as Base64, and as lowercase hex.
     static func spellings(of value: String) -> [[UInt8]] {
-        var out = [Array(value.utf8)]
+        let raw = Data(value.utf8)
+        var out = [Array(raw)]
         for options in [JSONSerialization.WritingOptions.fragmentsAllowed, [.fragmentsAllowed, .withoutEscapingSlashes]] {
             if let json = try? JSONSerialization.data(withJSONObject: value, options: options) { out.append(Array(json.dropFirst().dropLast())) }
         }
         let plain = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
         if let web = value.addingPercentEncoding(withAllowedCharacters: plain) { out.append(Array(web.utf8)) }
+        out.append(Array(raw.base64EncodedString().utf8))
+        out.append(Array(raw.map { String(format: "%02x", $0) }.joined().utf8))
         var seen = Set<[UInt8]>()
         return out.filter { seen.insert($0).inserted }
     }

@@ -3,3 +3,6 @@ build/
 dist/
 .DS_Store
 WORK-SO-FAR.md
+node_modules/
+package.json
+package-lock.json

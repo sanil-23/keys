@@ -121,6 +121,8 @@ struct ProjectsTabView: View {
                             }
                         }
 
+                        ProjectCommandsSection(model: model, projectRoot: project.root)
+
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Usage & Copies")
                                 .font(.headline)
@@ -422,6 +424,8 @@ struct SetupTabView: View {
     @State private var mcpPortText = "27182"
     @State private var selectedTransport: Setup.MCPTransport = .http
     @State private var expandedGuides: Set<Setup.Agent> = Set(Setup.Agent.allCases)
+    @State private var allowShell = true
+    @State private var blockEnvDumpers = true
 
     var body: some View {
         ScrollView {
@@ -596,6 +600,27 @@ struct SetupTabView: View {
                     .padding(6)
                 }
 
+                GroupBox("Command Execution Policy (`keys run` / `keys_run`)") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Toggle("Allow shell wrappers (`sh -c`, `bash -c`, `zsh -c`)", isOn: $allowShell)
+                            .toggleStyle(.checkbox)
+                        Toggle("Block direct environment dumpers (`env`, `printenv`)", isOn: $blockEnvDumpers)
+                            .toggleStyle(.checkbox)
+
+                        HStack {
+                            Text("Stored in Keychain (requires Touch ID). Agents cannot edit this policy.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Save Policy") {
+                                Task { await model.setRunPolicy(allowShell: allowShell, blockEnvDumpers: blockEnvDumpers) }
+                            }
+                            .disabled(model.isBusy || (allowShell == model.runPolicy.allowShell && blockEnvDumpers == model.runPolicy.blockEnvDumpers))
+                        }
+                    }
+                    .padding(6)
+                }
+
                 GroupBox("Scanned Folders & Skipped Names") {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Folders scanned (one per line):")
@@ -639,6 +664,7 @@ struct SetupTabView: View {
         }
         .onAppear { syncConfig() }
         .onChange(of: model.config) { _, _ in syncConfig() }
+        .onChange(of: model.vaultData.runPolicy) { _, _ in syncConfig() }
     }
 
     private func syncConfig() {
@@ -646,6 +672,62 @@ struct SetupTabView: View {
         skipText = model.config.skip.joined(separator: ", ")
         mcpEnabled = model.config.mcpEnabled
         mcpPortText = String(model.config.mcpPort)
+        allowShell = model.runPolicy.allowShell
+        blockEnvDumpers = model.runPolicy.blockEnvDumpers
+    }
+}
+
+private struct ProjectCommandsSection: View {
+    @Bindable var model: AppModel
+    let projectRoot: String
+    @State private var commandsText = ""
+
+    private var savedCommands: [String] {
+        model.allowedCommands(for: projectRoot)
+    }
+
+    private var parsedCommands: [String] {
+        commandsText
+            .split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Allowed Commands (`keys run`)")
+                    .font(.headline)
+                Spacer()
+                Text(savedCommands.isEmpty ? "Any non-blocked command" : "\(savedCommands.count) allowed")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Text("Optional strict allowlist for unattended agent/RSI loops (comma-separated, e.g. `npm, pytest, swift`). Leave empty to allow any command permitted by Setup policy.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 8) {
+                TextField("Any command (or e.g. npm, pytest, swift, python3)", text: $commandsText)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.caption.monospaced())
+                Button("Save") {
+                    Task { await model.setAllowedCommands(parsedCommands, for: projectRoot) }
+                }
+                .disabled(model.isBusy || parsedCommands == savedCommands)
+                if !savedCommands.isEmpty {
+                    Button("Allow Any") {
+                        commandsText = ""
+                        Task { await model.setAllowedCommands([], for: projectRoot) }
+                    }
+                    .disabled(model.isBusy)
+                }
+            }
+        }
+        .onAppear { commandsText = savedCommands.joined(separator: ", ") }
+        .onChange(of: projectRoot) { _, _ in commandsText = savedCommands.joined(separator: ", ") }
+        .onChange(of: model.vaultData.runPolicy) { _, _ in commandsText = savedCommands.joined(separator: ", ") }
     }
 }
 

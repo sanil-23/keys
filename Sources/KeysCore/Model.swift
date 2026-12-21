@@ -36,12 +36,50 @@ public struct Key: Codable, Identifiable, Equatable, CustomStringConvertible {
     public var description: String { "Key(\(name))" }
 }
 
+public struct RunPolicy: Codable, Equatable {
+    /// Allow shell wrappers (`sh -c`, `bash -c`, `zsh -c`, etc.) in `keys run` / `keys_run`.
+    public var allowShell: Bool
+    /// Block direct environment-dumping commands (`env`, `printenv`).
+    public var blockEnvDumpers: Bool
+    /// Optional per-project allowed program names/paths (key = project root). Empty means any non-blocked command is allowed.
+    public var allowedCommands: [String: [String]]
+
+    public init(allowShell: Bool = true, blockEnvDumpers: Bool = true, allowedCommands: [String: [String]] = [:]) {
+        self.allowShell = allowShell
+        self.blockEnvDumpers = blockEnvDumpers
+        self.allowedCommands = allowedCommands
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        allowShell = try c.decodeIfPresent(Bool.self, forKey: .allowShell) ?? true
+        blockEnvDumpers = try c.decodeIfPresent(Bool.self, forKey: .blockEnvDumpers) ?? true
+        allowedCommands = try c.decodeIfPresent([String: [String]].self, forKey: .allowedCommands) ?? [:]
+    }
+}
+
 public struct VaultData: Codable, Equatable {
     public var version = 1
     /// Vault-local secret for keyed HMAC-SHA256 value fingerprints (stored only inside Keychain).
     public var fingerprintKey: Data?
+    /// Touch ID–protected execution rules for `keys run` / `keys_run`.
+    public var runPolicy: RunPolicy
     public var keys: [Key] = []
-    public init() {}
+
+    public init(version: Int = 1, fingerprintKey: Data? = nil, runPolicy: RunPolicy = RunPolicy(), keys: [Key] = []) {
+        self.version = version
+        self.fingerprintKey = fingerprintKey
+        self.runPolicy = runPolicy
+        self.keys = keys
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
+        fingerprintKey = try c.decodeIfPresent(Data.self, forKey: .fingerprintKey)
+        runPolicy = try c.decodeIfPresent(RunPolicy.self, forKey: .runPolicy) ?? RunPolicy()
+        keys = try c.decodeIfPresent([Key].self, forKey: .keys) ?? []
+    }
 
     public static func generateFingerprintKey() -> Data {
         SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }

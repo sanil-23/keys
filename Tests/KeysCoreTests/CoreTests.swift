@@ -102,6 +102,15 @@ final class MatcherTests: XCTestCase {
     func testMaskerLetsAPromptThroughAtOnce() {
         XCTAssertEqual(Masker([Key(name: "K", variable: "K", value: "fake-value-12345")]).pass(Data("Continue? ".utf8)), Data("Continue? ".utf8))
     }
+
+    func testMaskerHidesBase64AndHexEncodings() {
+        let value = "fake-secret-value-9876"
+        let key = Key(name: "K", variable: "K", value: value)
+        let b64 = Data(value.utf8).base64EncodedString()
+        let hex = value.utf8.map { String(format: "%02x", $0) }.joined()
+        let masked = Masker.mask("raw=\(value) b64=\(b64) hex=\(hex)", [key])
+        XCTAssertEqual(masked, "raw=[hidden: K] b64=[hidden: K] hex=[hidden: K]")
+    }
 }
 
 final class EnvFileTests: XCTestCase {

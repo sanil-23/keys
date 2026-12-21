@@ -87,6 +87,10 @@ public final class Service {
             try log.add(Event("refused", keys: names, project: project, caller: caller, detail: text))
             throw KeysError(why)
         }
+        guard !command.isEmpty, !command[0].isEmpty else {
+            try refuse([], "No command was provided.")
+        }
+        try checkRunPolicy(command, project: project, policy: data.runPolicy, refuse: refuse)
         let access: Access
         do { access = try Access(data, project: project, use: use) } catch { try refuse(use, error.localizedDescription) }
         var given = access.keys
@@ -108,6 +112,68 @@ public final class Service {
             all: data.keys,
             project: project
         )
+    }
+
+    private func checkRunPolicy(
+        _ command: [String],
+        project: Project,
+        policy: RunPolicy,
+        refuse: ([String], String) throws -> Never
+    ) throws {
+        let rawExe = command[0]
+        let exe = (rawExe as NSString).lastPathComponent.lowercased()
+        let shells: Set<String> = ["sh", "bash", "zsh", "dash", "ksh", "fish", "csh", "tcsh"]
+
+        if policy.blockEnvDumpers {
+            if exe == "env" || exe == "printenv" {
+                try refuse([], "Direct environment command “\(exe)” is blocked by Keys run policy (change in Keys → Setup).")
+            }
+            if shells.contains(exe), let cIdx = command.firstIndex(of: "-c"), cIdx + 1 < command.count {
+                let script = command[cIdx + 1]
+                let pattern = #"(?:^|[;&|\n(]\s*)(?:command\s+|exec\s+)?(printenv|env)(?=$|[\s;|&)])"#
+                if script.range(of: pattern, options: .regularExpression) != nil {
+                    try refuse([], "Environment dumper inside shell command is blocked by Keys run policy (change in Keys → Setup).")
+                }
+            }
+        }
+
+        if !policy.allowShell && shells.contains(exe) {
+            try refuse([], "Shell wrappers (“\(exe)”) are disabled by Keys run policy. Enable them in Keys → Setup or run the target binary directly.")
+        }
+
+        let allowed = (policy.allowedCommands[project.root] ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        if !allowed.isEmpty {
+            let matches = allowed.contains { entry in
+                entry == rawExe || entry.lowercased() == exe
+            }
+            if !matches {
+                try refuse([], "“\(rawExe)” is not in the allowed commands for \(places.short(project.root)): \(allowed.joined(separator: ", ")).")
+            }
+        }
+    }
+
+    public func setRunPolicy(allowShell: Bool, blockEnvDumpers: Bool, caller: Caller) throws {
+        try vault.change("update command execution policy") { data in
+            data.runPolicy.allowShell = allowShell
+            data.runPolicy.blockEnvDumpers = blockEnvDumpers
+        }
+        try log.add(Event("changed", keys: [], caller: caller, detail: "run policy: shell=\(allowShell), blockEnv=\(blockEnvDumpers)"))
+    }
+
+    public func setAllowedCommands(_ commands: [String], for folder: String, caller: Caller) throws {
+        let root = Project.of(try ruleFolder(folder)).root
+        let cleaned = commands.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        try vault.change(cleaned.isEmpty
+            ? "allow any command in \(places.short(root))"
+            : "restrict commands in \(places.short(root)) to \(cleaned.joined(separator: ", "))") { data in
+            if cleaned.isEmpty {
+                data.runPolicy.allowedCommands.removeValue(forKey: root)
+            } else {
+                data.runPolicy.allowedCommands[root] = cleaned
+            }
+        }
+        try log.add(Event("changed", keys: [], project: Project.of(root), caller: caller,
+                          detail: cleaned.isEmpty ? "allowed commands: any" : "allowed commands: \(cleaned.joined(separator: ", "))"))
     }
 
     private static func choose(_ variable: String, _ names: [String]) -> String {
